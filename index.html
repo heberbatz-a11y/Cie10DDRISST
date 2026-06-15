@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Buscador CIE-10</title>
+<style>
+  :root {
+    --bg: #F7F6F2;
+    --surface: #FFFFFF;
+    --border: #E2E0D8;
+    --text: #1A1A18;
+    --muted: #6B6A63;
+    --accent: #1A5C8A;
+    --accent-light: #E8F1F8;
+    --radius: 10px;
+    --shadow: 0 1px 3px rgba(0,0,0,0.07), 0 4px 16px rgba(0,0,0,0.05);
+    --mono: 'Courier New', Courier, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+  /* Header */
+  header { background: var(--accent); padding: 28px 24px 24px; color: white; }
+  .header-inner { max-width: 900px; margin: 0 auto; }
+  .header-eyebrow { font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; opacity: 0.65; margin-bottom: 6px; }
+  header h1 { font-size: 26px; font-weight: 600; letter-spacing: -0.3px; margin-bottom: 4px; }
+  header p { font-size: 14px; opacity: 0.75; }
+
+  /* Contenedor principal */
+  .main { max-width: 900px; margin: 0 auto; padding: 20px 24px 48px; }
+
+  /* Búsqueda */
+  .search-row { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+  .search-box { flex: 1; min-width: 220px; position: relative; }
+  .search-icon { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--muted); font-size: 16px; pointer-events: none; }
+  input[type="text"] {
+    width: 100%; padding: 12px 14px 12px 40px;
+    border: 1.5px solid var(--border); border-radius: var(--radius);
+    font-size: 15px; background: var(--surface); color: var(--text);
+    outline: none; transition: border-color 0.15s; box-shadow: var(--shadow);
+  }
+  input[type="text"]:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(26,92,138,0.1); }
+  input[type="text"]::placeholder { color: var(--muted); }
+
+  select {
+    padding: 12px 36px 12px 14px; border: 1.5px solid var(--border);
+    border-radius: var(--radius); font-size: 14px; background: var(--surface);
+    color: var(--text); outline: none; cursor: pointer; box-shadow: var(--shadow);
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%236B6A63' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 12px center;
+    transition: border-color 0.15s;
+  }
+  select:focus { border-color: var(--accent); }
+
+  /* Botones de grupo */
+  .grupos-section { margin-bottom: 16px; }
+  .grupos-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); margin-bottom: 8px; font-weight: 500; }
+  .grupos-wrap { display: flex; flex-wrap: wrap; gap: 7px; }
+
+  .grupo-btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 7px 14px; border-radius: 20px;
+    border: 1.5px solid var(--border);
+    background: var(--surface); color: var(--muted);
+    font-size: 13px; font-weight: 500; cursor: pointer;
+    transition: all 0.15s; white-space: nowrap;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+  }
+  .grupo-btn:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-light); }
+  .grupo-btn.active {
+    background: var(--accent); color: white;
+    border-color: var(--accent);
+    box-shadow: 0 2px 8px rgba(26,92,138,0.25);
+  }
+  .grupo-btn .count {
+    font-size: 11px; opacity: 0.7;
+    background: rgba(0,0,0,0.08); border-radius: 10px;
+    padding: 1px 6px;
+  }
+  .grupo-btn.active .count { background: rgba(255,255,255,0.25); opacity: 1; }
+
+  /* Stats */
+  .stats-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+  .stats-count { font-size: 13px; color: var(--muted); }
+  .stats-count strong { color: var(--text); font-weight: 600; }
+  .sort-row { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+  .sort-btn {
+    padding: 5px 12px; border: 1.5px solid var(--border); border-radius: 20px;
+    background: var(--surface); font-size: 12px; color: var(--muted); cursor: pointer; transition: all 0.15s;
+  }
+  .sort-btn.active { border-color: var(--accent); color: var(--accent); background: var(--accent-light); font-weight: 500; }
+  .sort-btn:hover:not(.active) { border-color: #ccc; color: var(--text); }
+
+  /* Cards */
+  .results { display: flex; flex-direction: column; gap: 8px; }
+  .card {
+    background: var(--surface); border: 1.5px solid var(--border);
+    border-radius: var(--radius); padding: 16px 20px;
+    display: grid; grid-template-columns: 90px 1fr auto;
+    gap: 0 16px; align-items: start;
+    transition: border-color 0.15s, box-shadow 0.15s;
+    box-shadow: var(--shadow);
+  }
+  .card:hover { border-color: var(--accent); box-shadow: 0 2px 12px rgba(26,92,138,0.1); }
+  .card-code { font-family: var(--mono); font-size: 17px; font-weight: 700; color: var(--accent); padding-top: 2px; }
+  .card-name { font-size: 15px; font-weight: 500; margin-bottom: 4px; line-height: 1.4; }
+  .card-desc { font-size: 13px; color: var(--muted); line-height: 1.5; margin-bottom: 8px; }
+  .card-meta { display: flex; flex-wrap: wrap; gap: 6px; }
+  .tag { font-size: 11px; font-weight: 500; letter-spacing: 0.04em; padding: 3px 9px; border-radius: 20px; }
+  .tag-cat { background: #F0EEF8; color: #5C4A9E; }
+  .tag-grupo { background: #E8F5E9; color: #2E7D32; }
+  .tag-oculto { background: #FEF2F2; color: #991B1B; }
+  .card-order { font-size: 11px; color: #C0BEB5; font-family: var(--mono); padding-top: 4px; text-align: right; }
+
+  mark { background: #FEF3C7; color: inherit; border-radius: 2px; padding: 0 1px; }
+
+  .empty { text-align: center; padding: 64px 24px; color: var(--muted); }
+  .empty-icon { font-size: 40px; margin-bottom: 12px; opacity: 0.4; }
+  .empty h3 { font-size: 16px; font-weight: 500; color: var(--text); margin-bottom: 6px; }
+
+  .status-msg { padding: 14px 18px; border-radius: var(--radius); font-size: 14px; text-align: center; margin-bottom: 16px; }
+  .status-msg.loading { background: var(--accent-light); color: var(--accent); }
+  .status-msg.error { background: #FEF2F2; color: #991B1B; border: 1px solid #FECACA; }
+  .status-msg.demo { background: #FFFBEB; color: #92400E; border: 1px solid #FDE68A; }
+
+  /* Separador visual entre secciones */
+  .divider { height: 1px; background: var(--border); margin: 16px 0; }
+
+  @media (max-width: 600px) {
+    .card { grid-template-columns: 76px 1fr; }
+    .card-order { display: none; }
+    header h1 { font-size: 21px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-inner">
+    <div class="header-eyebrow">Clasificación Internacional de Enfermedades</div>
+    <h1>Buscador CIE-10</h1>
+    <p id="subtitle">Cargando datos…</p>
+  </div>
+</header>
+
+<div class="main">
+
+  <!-- Búsqueda y filtros -->
+  <div class="search-row">
+    <div class="search-box">
+      <span class="search-icon">🔍</span>
+      <input type="text" id="q" placeholder="Buscar por código (J45) o descripción (asma)…" autocomplete="off" autofocus>
+    </div>
+    <select id="cap-filter"><option value="">Todos los capítulos</option></select>
+    <select id="cat-filter"><option value="">Todas las categorías</option></select>
+  </div>
+
+  <!-- Botones de grupo -->
+  <div class="grupos-section">
+    <div class="grupos-label">Grupos personalizados</div>
+    <div class="grupos-wrap" id="grupos-wrap">
+      <span style="font-size:13px;color:var(--muted);padding:6px 0">Cargando grupos…</span>
+    </div>
+  </div>
+
+  <div class="divider"></div>
+
+  <!-- Stats y ordenamiento -->
+  <div class="stats-bar">
+    <span class="stats-count" id="count-label"></span>
+    <div class="sort-row">
+      Ordenar:
+      <button class="sort-btn active" data-sort="orden">Personalizado</button>
+      <button class="sort-btn" data-sort="codigo">Código A–Z</button>
+      <button class="sort-btn" data-sort="nombre">Nombre A–Z</button>
+    </div>
+  </div>
+
+  <!-- Status / mensajes -->
+  <div id="status"></div>
+
+  <!-- Resultados -->
+  <div class="results" id="results"></div>
+</div>
+
+<script>
+// ============================================================
+//  CONFIGURACIÓN — solo edita esto
+// ============================================================
+const CONFIG = {
+  // Pega aquí la URL de tu Google Sheet publicada como CSV
+  sheetURL: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vQa6puMKc3Jj5luZu1yGxni3J00DouyvfWo92Jnw_Su1YXzWsZpbC5yTfHcJpgohkynwQale_iCGqA2/pub?gid=0&single=true&output=csv',
+  usarEjemplos: true,
+};
+// ============================================================
+
+// Datos de ejemplo con la estructura de TU Sheet:
+// Codigo | Descripcion | Capitulo | Categoria | Visible | Grupo
+const DEMO = [
+  { orden:'1',  codigo:'B05',  descripcion:'Sarampión',                              capitulo:'I. Enfermedades infecciosas',     categoria:'Enfermedades víricas',              visible:'si', grupo:'Sarampión' },
+  { orden:'2',  codigo:'B06',  descripcion:'Rubéola',                                capitulo:'I. Enfermedades infecciosas',     categoria:'Enfermedades víricas',              visible:'si', grupo:'Sarampión' },
+  { orden:'3',  codigo:'B05.1',descripcion:'Sarampión complicado con encefalitis',   capitulo:'I. Enfermedades infecciosas',     categoria:'Enfermedades víricas',              visible:'si', grupo:'Sarampión' },
+  { orden:'4',  codigo:'B05.2',descripcion:'Sarampión complicado con neumonía',      capitulo:'I. Enfermedades infecciosas',     categoria:'Enfermedades víricas',              visible:'si', grupo:'Sarampión' },
+  { orden:'5',  codigo:'Z13',  descripcion:'Examen de detección de laboratorio',     capitulo:'XXI. Factores de salud',          categoria:'Contacto con servicios de salud',   visible:'si', grupo:'Laboratorio, Tamizaje' },
+  { orden:'6',  codigo:'Z01.7',descripcion:'Examen de laboratorio',                  capitulo:'XXI. Factores de salud',          categoria:'Contacto con servicios de salud',   visible:'si', grupo:'Laboratorio' },
+  { orden:'7',  codigo:'R77',  descripcion:'Otras anomalías de proteínas plasmáticas',capitulo:'XVIII. Síntomas y signos',       categoria:'Hallazgos de laboratorio',          visible:'si', grupo:'Laboratorio' },
+  { orden:'8',  codigo:'Z29.2',descripcion:'Otra quimioprofilaxis (suplementación)', capitulo:'XXI. Factores de salud',          categoria:'Contacto con servicios de salud',   visible:'si', grupo:'Suplementación' },
+  { orden:'9',  codigo:'Z50.8',descripcion:'Suplementación vitamínica',              capitulo:'XXI. Factores de salud',          categoria:'Contacto con servicios de salud',   visible:'si', grupo:'Suplementación' },
+  { orden:'10', codigo:'E50',  descripcion:'Deficiencia de vitamina A',              capitulo:'IV. Enfermedades endocrinas',     categoria:'Desnutrición',                      visible:'si', grupo:'Suplementación, Laboratorio' },
+  { orden:'11', codigo:'E55',  descripcion:'Deficiencia de vitamina D',              capitulo:'IV. Enfermedades endocrinas',     categoria:'Desnutrición',                      visible:'si', grupo:'Suplementación' },
+  { orden:'12', codigo:'Z23',  descripcion:'Vacunación contra enfermedades bacterianas',capitulo:'XXI. Factores de salud',      categoria:'Vacunación',                        visible:'si', grupo:'Vacunación, Sarampión' },
+  { orden:'13', codigo:'I10',  descripcion:'Hipertensión esencial',                  capitulo:'IX. Enfermedades circulatorias', categoria:'Enfermedades hipertensivas',         visible:'si', grupo:'' },
+  { orden:'14', codigo:'E11',  descripcion:'Diabetes mellitus tipo 2',               capitulo:'IV. Enfermedades endocrinas',     categoria:'Diabetes mellitus',                 visible:'si', grupo:'' },
+  { orden:'15', codigo:'J45',  descripcion:'Asma',                                   capitulo:'X. Enfermedades respiratorias',  categoria:'Enfermedades respiratorias crónicas',visible:'si', grupo:'' },
+  { orden:'16', codigo:'J18',  descripcion:'Neumonía no especificada',               capitulo:'X. Enfermedades respiratorias',  categoria:'Neumonía',                          visible:'si', grupo:'' },
+  { orden:'17', codigo:'K21',  descripcion:'Enfermedad por reflujo gastroesofágico', capitulo:'XI. Enfermedades digestivas',    categoria:'Enfermedades del esófago',          visible:'si', grupo:'' },
+  { orden:'18', codigo:'Z34',  descripcion:'Supervisión de embarazo normal',         capitulo:'XXI. Factores de salud',          categoria:'Contacto con servicios de salud',   visible:'si', grupo:'Tamizaje' },
+  { orden:'19', codigo:'N39',  descripcion:'Otros trastornos del sistema urinario',  capitulo:'XIV. Enfermedades genitourinarias',categoria:'Enfermedades urinarias',           visible:'no', grupo:'' },
+];
+
+let datos = [];
+let sortKey = 'orden';
+let query = '';
+let capFiltro = '';
+let catFiltro = '';
+let grupoActivo = '';   // grupo seleccionado por botón
+
+// ---- Carga ----
+async function cargarDatos() {
+  const statusEl = document.getElementById('status');
+  if (CONFIG.sheetURL) {
+    statusEl.innerHTML = '<div class="status-msg loading">⏳ Cargando datos desde Google Sheets…</div>';
+    try {
+      const resp = await fetch(CONFIG.sheetURL);
+      if (!resp.ok) throw new Error('No se pudo conectar');
+      const texto = await resp.text();
+      datos = parsearCSV(texto);
+      statusEl.innerHTML = '';
+    } catch(e) {
+      statusEl.innerHTML = `<div class="status-msg error">❌ Error: ${e.message}. Verifica que tu Sheet esté publicada como CSV.</div>`;
+      datos = DEMO;
+    }
+  } else {
+    datos = DEMO;
+    statusEl.innerHTML = '<div class="status-msg demo">⚠️ Mostrando datos de ejemplo. Agrega tu URL de Google Sheets en la variable <code>sheetURL</code>.</div>';
+  }
+
+  poblarFiltros();
+  poblarGrupos();
+  renderizar();
+  document.getElementById('subtitle').textContent = `${datos.length.toLocaleString()} códigos disponibles`;
+}
+
+function parsearCSV(texto) {
+  const lineas = texto.trim().split('\n');
+  const enc = lineas[0].split(',').map(h => h.trim().replace(/^"|"$/g,'').toLowerCase());
+  return lineas.slice(1).map((linea, idx) => {
+    const vals = [];
+    let dentro = false, campo = '';
+    for (let c of linea) {
+      if (c === '"') { dentro = !dentro; }
+      else if (c === ',' && !dentro) { vals.push(campo); campo = ''; }
+      else { campo += c; }
+    }
+    vals.push(campo);
+    const obj = { orden: String(idx + 1) };
+    enc.forEach((h, i) => { obj[h] = (vals[i] || '').trim(); });
+    return obj;
+  }).filter(r => r.codigo);
+}
+
+// ---- Poblar filtros ----
+function poblarFiltros() {
+  const caps = [...new Set(datos.map(d => d.capitulo).filter(Boolean))].sort();
+  const cats = [...new Set(datos.map(d => d.categoria).filter(Boolean))].sort();
+  llenarSelect('cap-filter', 'Todos los capítulos', caps);
+  llenarSelect('cat-filter', 'Todas las categorías', cats);
+}
+
+function llenarSelect(id, placeholder, opciones) {
+  const sel = document.getElementById(id);
+  sel.innerHTML = `<option value="">${placeholder}</option>`;
+  opciones.forEach(o => {
+    const opt = document.createElement('option');
+    opt.value = o; opt.textContent = o;
+    sel.appendChild(opt);
+  });
+}
+
+// ---- Poblar botones de grupo ----
+function poblarGrupos() {
+  // Extraer todos los grupos únicos (un código puede tener varios separados por coma)
+  const conteo = {};
+  datos.forEach(d => {
+    if (!d.grupo || !d.grupo.trim()) return;
+    d.grupo.split(',').forEach(g => {
+      const nombre = g.trim();
+      if (!nombre) return;
+      conteo[nombre] = (conteo[nombre] || 0) + 1;
+    });
+  });
+
+  const grupos = Object.keys(conteo).sort();
+  const wrap = document.getElementById('grupos-wrap');
+
+  if (grupos.length === 0) {
+    wrap.innerHTML = '<span style="font-size:13px;color:var(--muted)">Aún no hay grupos definidos en tu Sheet.</span>';
+    return;
+  }
+
+  wrap.innerHTML = grupos.map(g => `
+    <button class="grupo-btn" data-grupo="${g}">
+      ${g} <span class="count">${conteo[g]}</span>
+    </button>
+  `).join('');
+
+  wrap.querySelectorAll('.grupo-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const g = btn.dataset.grupo;
+      if (grupoActivo === g) {
+        // Deseleccionar si se hace clic en el mismo
+        grupoActivo = '';
+        btn.classList.remove('active');
+      } else {
+        grupoActivo = g;
+        wrap.querySelectorAll('.grupo-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+      }
+      // Limpiar búsqueda de texto cuando se selecciona un grupo
+      document.getElementById('q').value = '';
+      query = '';
+      renderizar();
+    });
+  });
+}
+
+// ---- Filtrar y ordenar ----
+function filtrar() {
+  const q = query.toLowerCase().trim();
+  return datos.filter(d => {
+    if (d.visible?.toLowerCase() === 'no') return false;
+    if (capFiltro && d.capitulo !== capFiltro) return false;
+    if (catFiltro && d.categoria !== catFiltro) return false;
+
+    // Filtro por grupo (botones)
+    if (grupoActivo) {
+      const grupos = (d.grupo || '').split(',').map(g => g.trim());
+      if (!grupos.includes(grupoActivo)) return false;
+    }
+
+    if (!q) return true;
+    return (d.codigo || '').toLowerCase().includes(q) ||
+           (d.descripcion || '').toLowerCase().includes(q) ||
+           (d.categoria || '').toLowerCase().includes(q);
+  });
+}
+
+function ordenar(arr) {
+  return [...arr].sort((a, b) => {
+    if (sortKey === 'codigo') return (a.codigo||'').localeCompare(b.codigo||'');
+    if (sortKey === 'nombre') return (a.descripcion||'').localeCompare(b.descripcion||'');
+    return (parseInt(a.orden)||0) - (parseInt(b.orden)||0);
+  });
+}
+
+function hl(texto, q) {
+  if (!q || !texto) return texto || '';
+  const re = new RegExp(`(${q.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')})`, 'gi');
+  return texto.replace(re, '<mark>$1</mark>');
+}
+
+// ---- Render ----
+function renderizar() {
+  const q = query.trim();
+  const filtrado = filtrar();
+  const ordenado = ordenar(filtrado);
+  const cont = document.getElementById('results');
+
+  let label = `<strong>${ordenado.length.toLocaleString()}</strong> resultado${ordenado.length !== 1 ? 's' : ''}`;
+  if (grupoActivo) label += ` en grupo <strong>${grupoActivo}</strong>`;
+  else if (q) label += ` para "<strong>${q}</strong>"`;
+  document.getElementById('count-label').innerHTML = label;
+
+  if (ordenado.length === 0) {
+    cont.innerHTML = `<div class="empty">
+      <div class="empty-icon">🔍</div>
+      <h3>Sin resultados</h3>
+      <p>Prueba con otro término o cambia los filtros.</p>
+    </div>`;
+    return;
+  }
+
+  cont.innerHTML = ordenado.map(d => {
+    const grupos = (d.grupo||'').split(',').map(g=>g.trim()).filter(Boolean);
+    return `<div class="card">
+      <div class="card-code">${hl(d.codigo, q)}</div>
+      <div>
+        <div class="card-name">${hl(d.descripcion, q)}</div>
+        <div class="card-meta">
+          ${d.categoria ? `<span class="tag tag-cat">${d.categoria}</span>` : ''}
+          ${grupos.map(g => `<span class="tag tag-grupo">📂 ${g}</span>`).join('')}
+        </div>
+      </div>
+      <div class="card-order">#${d.orden}</div>
+    </div>`;
+  }).join('');
+}
+
+// ---- Eventos ----
+document.getElementById('q').addEventListener('input', e => {
+  query = e.target.value;
+  // Deseleccionar grupo al escribir
+  grupoActivo = '';
+  document.querySelectorAll('.grupo-btn').forEach(b => b.classList.remove('active'));
+  renderizar();
+});
+document.getElementById('cap-filter').addEventListener('change', e => { capFiltro = e.target.value; renderizar(); });
+document.getElementById('cat-filter').addEventListener('change', e => { catFiltro = e.target.value; renderizar(); });
+document.querySelectorAll('.sort-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.sort-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    sortKey = btn.dataset.sort;
+    renderizar();
+  });
+});
+
+cargarDatos();
+</script>
+</body>
+</html>
